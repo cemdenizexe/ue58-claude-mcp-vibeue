@@ -1,4 +1,20 @@
+<div align="center">
+
+<img src="assets/banner.svg" alt="Node graph: Claude Code → MCP Server (127.0.0.1:8000/mcp) → Unreal Editor 5.8, with VibeUE adding Python" width="100%">
+
 # Unreal Engine 5.8 × Claude — MCP + VibeUE Setup
+
+![UE](https://img.shields.io/badge/Unreal_Engine-5.8-a33a2b?style=flat-square&labelColor=1d1d1d)
+![MCP](https://img.shields.io/badge/MCP-native_server-0f8f8a?style=flat-square&labelColor=1d1d1d)
+![agent](https://img.shields.io/badge/agent-Claude_Code-3b5bdb?style=flat-square&labelColor=1d1d1d)
+![plugin](https://img.shields.io/badge/plugin-VibeUE-2f8a3a?style=flat-square&labelColor=1d1d1d)
+![runbook](https://img.shields.io/badge/runbook-agent--readable-d8d8d8?style=flat-square&labelColor=1d1d1d)
+![license](https://img.shields.io/badge/docs-MIT-9a9a9a?style=flat-square&labelColor=1d1d1d)
+
+[Stack](#the-stack) · [Quick start](#quick-start) · [Requirements](#requirements) · [SETUP.md](SETUP.md) · [USAGE.md](USAGE.md) · [Türkçe](#türkçe)
+
+</div>
+
 
 Connect a Claude agent (Claude Code) to **Unreal Engine 5.8** through the engine's built-in
 **Model Context Protocol (MCP)** server, and supercharge it with the **VibeUE** plugin — so the
@@ -32,7 +48,7 @@ common pitfall pre-empted so you don't lose hours to them.
 **Let your agent do it (recommended):** open Claude Code (or Cowork) with terminal access in a fresh
 folder, then:
 
-> *"Follow SETUP.md from `https://github.com/softworks427/ue58-claude-mcp-vibeue` to install UE 5.8 +
+> *"Follow SETUP.md from `https://github.com/cemdenizexe/ue58-claude-mcp-vibeue` to install UE 5.8 +
 > Claude MCP + VibeUE on my machine. Detect my own paths, verify each phase before moving on, and
 > stop and ask me for any step needing a UAC prompt, a paid-account login, or a GUI click."*
 
@@ -88,6 +104,8 @@ Docs in this repo: **MIT** (see [`LICENSE`](LICENSE)). VibeUE, the engine, and t
 keep their own licenses.
 
 ---
+
+## Türkçe
 
 <details>
 <summary><b>Türkçe özet</b></summary>
