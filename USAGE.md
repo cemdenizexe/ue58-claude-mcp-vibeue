@@ -1,24 +1,26 @@
-# Using Claude Code to Drive Unreal Engine 5.8
+🇹🇷 **Türkçe** · 🇬🇧 [English](USAGE.en.md)
 
-Practical companion to [`SETUP.md`](SETUP.md): the mental model, the gotchas that bite, and a
-copy-paste prompt library. Drop this next to `CLAUDE.md` in your project root if you like — the
-agent reads it as context.
+# Claude Code ile Unreal Engine 5.8'i Yönetmek
 
----
-
-## 1. Mental model
-
-- A **MCP server** runs inside the editor at `http://127.0.0.1:8000/mcp`.
-- Claude Code connects to it via **`.mcp.json`** in the project root.
-- The server is in **tool-search mode**: it exposes only 3 meta-tools —
-  `list_toolsets`, `describe_toolset`, `call_tool`. The real tools (~82 with VibeUE) are reached
-  through `call_tool`.
-- **Native + VibeUE toolsets merge into one list.** Don't think in terms of "which plugin"; the
-  agent picks the right tool. Rule: **native first, VibeUE (Python) only when native can't.**
+[`SETUP.md`](SETUP.md) için pratik bir tamamlayıcı: zihinsel model, can yakan noktalar ve
+kopyala-yapıştır bir prompt kütüphanesi. İstersen proje kökünde `CLAUDE.md`'nin yanına koy — ajan
+bunu bağlam olarak okur. Prompt'ların İngilizce sürümleri [`USAGE.en.md`](USAGE.en.md) içinde.
 
 ---
 
-## 2. Start a session
+## 1. Zihinsel model
+
+- Editörün içinde `http://127.0.0.1:8000/mcp` adresinde bir **MCP sunucusu** çalışır.
+- Claude Code ona proje kökündeki **`.mcp.json`** üzerinden bağlanır.
+- Sunucu **tool-search modundadır**: sadece 3 meta-araç açar —
+  `list_toolsets`, `describe_toolset`, `call_tool`. Gerçek araçlara (VibeUE ile ~82) `call_tool`
+  üzerinden ulaşılır.
+- **Yerleşik ve VibeUE araç setleri tek bir listede birleşir.** "Hangi eklenti" diye düşünme; doğru
+  aracı ajan seçer. Kural: **önce yerleşik, VibeUE (Python) sadece yerleşik yapamadığında.**
+
+---
+
+## 2. Bir oturum başlat
 
 ```bash
 # 1) Open the editor (server auto-starts if Auto Start Server is on; otherwise run
@@ -27,115 +29,115 @@ agent reads it as context.
 cd <PROJECT>
 claude
 # 3) First message:
-"check the MCP connection and list_toolsets"
+"MCP bağlantısını kontrol et ve list_toolsets çalıştır"
 ```
-If the connection drops, run `ModelContextProtocol.RefreshTools` in the editor console, then
-`list_toolsets` again in Claude Code.
+Bağlantı koparsa editör konsolunda `ModelContextProtocol.RefreshTools` çalıştır, sonra Claude
+Code'da tekrar `list_toolsets` iste.
 
 ---
 
-## 3. Gotchas that will bite you
+## 3. Can yakacak noktalar
 
-- **`arguments`, not `parameters`.** The inner argument field of `call_tool` is named `arguments`.
-  Passing `parameters` makes the server silently report **"params is empty"** and do nothing.
-- **One tool call at a time.** The server runs on the game thread serially; never issue overlapping
-  calls. Good standing instruction: *"one tool call at a time."*
-- **New UFUNCTION tool ⇒ editor restart.** Live Coding doesn't propagate newly added tools.
-- **Visual judgment is the human's.** Don't let the agent self-verify "does it look right" from its
-  own screenshot; have it `CaptureViewport`, and **you** decide.
-- **GLB import** isn't in native — use VibeUE Python (Interchange), and **defer heavy imports to a
-  post-tick callback** or they can crash.
-- **`new_level` at edit time can crash** if run synchronously inside `execute_python_code` — work in
-  an open level or defer to a tick.
-- **Per-call HTTP connection.** SSE responses use `keep-alive: timeout=15s`; each MCP call should
-  open its own short connection and close after reading the `data:` line.
-
----
-
-## 4. Prompt library (copy-paste)
-
-### Level 0 — connect & discover
-```
-check the MCP connection. Call list_toolsets and show the toolset families.
-Then describe_toolset on the actor and scene toolsets so I can see their tools.
-```
-
-### Level 1 — basic scene (native, safe zone)
-```
-In the current level, one tool call at a time (use the `arguments` field, not `parameters`):
-- Spawn a floor plane ~20x20 m at origin.
-- Spawn 6 cubes in a circle of radius 300 around the origin, evenly spaced.
-- Add a Point Light at (0,0,450) and a Directional Light angled for late afternoon.
-- Then CaptureViewport and show me the frame.
-```
-
-### Level 2 — material & lighting
-```
-Create a simple grass-green material and assign it to the floor.
-Set up a basic outdoor look (sky + directional sun ~15° above horizon).
-If exposure looks locked (brown/blown-out), UNLOCK auto-exposure (HISTOGRAM, min<max).
-Capture the viewport and ask me if the look is right before continuing.
-```
-
-### Level 3 — VibeUE / Python (where native stops)
-```
-Use execute_python_code (VibeUE) to:
-1) print unreal.SystemLibrary.get_engine_version()
-2) list all StaticMeshActors in the level with their world locations
-Start the script with: import warnings; warnings.simplefilter("ignore")
-and print() after each step (output is swallowed on exception).
-```
-
-### Level 4 — GLB import (VibeUE's headline)
-```
-I have .glb assets in <ASSET_DIR>. Using VibeUE, import them into /Game/Imported.
-Remember: native MCP can't import GLB — use VibeUE Python Interchange, and DEFER the import
-to a post-tick callback (heavy task-graph op crashes if run synchronously).
-After import, place one of each near the origin and CaptureViewport.
-```
-
-### Level 5 — PCG procedural (the real power)
-```
-Load the PCG skill first (AgentSkillToolset: ListSkills then GetSkills for the PCG recipe). Then:
-- Create a landscape and assign the grass material.
-- Add a spline-driven road; read the spline BY TAG (Get Spline Data), not by pointer.
-- Scatter house blockouts along the road as a subgraph merged into the spline graph,
-  with a clearance filter so nothing spawns on the road.
-Verify each layer programmatically (counts, Z≈0) before moving on, then ask me to eyeball it.
-```
-
-### Workflow pattern (complex tasks)
-```
-Work in this order and commit after each working step (git):
-1) plan, 2) build layer, 3) verify programmatically, 4) capture + ask me, 5) next layer.
-Native tools first; fall back to VibeUE only for Python/GLB/deep graph.
-Never run overlapping tool calls.
-```
+- **`parameters` değil, `arguments`.** `call_tool`'un iç argüman alanının adı `arguments`'tır.
+  `parameters` gönderirsen sunucu sessizce **"params is empty"** der ve hiçbir şey yapmaz.
+- **Her seferinde tek araç çağrısı.** Sunucu game thread üzerinde sırayla çalışır; çağrıları asla üst
+  üste gönderme. İyi bir kalıcı talimat: *"her seferinde tek araç çağrısı."*
+- **Yeni UFUNCTION aracı ⇒ editörü yeniden başlat.** Live Coding yeni eklenen araçları yaymaz.
+- **Görsel karar insanındır.** Ajanın kendi ekran görüntüsünden "doğru görünüyor mu" diye kendini
+  doğrulamasına izin verme; `CaptureViewport` yapsın, kararı **sen** ver.
+- **GLB import** yerleşik araçlarda yok — VibeUE Python'u (Interchange) kullan ve **ağır importları
+  bir post-tick callback'e ertele**, yoksa çökebilir.
+- **Düzenleme anında `new_level`** `execute_python_code` içinde senkron çalıştırılırsa çökebilir —
+  açık bir level'da çalış ya da bir tick'e ertele.
+- **Çağrı başına HTTP bağlantısı.** SSE cevapları `keep-alive: timeout=15s` kullanır; her MCP çağrısı
+  kendi kısa bağlantısını açmalı ve `data:` satırını okuduktan sonra kapatmalı.
 
 ---
 
-## 5. "Done means verified"
+## 4. Prompt kütüphanesi (kopyala-yapıştır)
 
-- **Programmatic checks are the agent's job:** actor counts, transform read-backs, node param
-  overrides, instance positions. Do these and trust them.
-- **Visual decisions are the human's:** color, z-fighting, composition, "does the road follow the
-  spline." Capture a screenshot and ask.
+### Seviye 0 — bağlan ve keşfet
+```
+MCP bağlantısını kontrol et. list_toolsets çağır ve araç seti ailelerini göster.
+Sonra actor ve scene araç setlerinde describe_toolset çağır ki araçlarını göreyim.
+```
+
+### Seviye 1 — temel sahne (yerleşik, güvenli alan)
+```
+Mevcut level'da, her seferinde tek araç çağrısıyla (`parameters` değil `arguments` alanını kullan):
+- Orijinde ~20x20 m bir zemin düzlemi oluştur.
+- Orijin etrafında yarıçapı 300 olan bir çembere eşit aralıklarla 6 küp yerleştir.
+- (0,0,450)'ye bir Point Light ve ikindi saatine göre açılı bir Directional Light ekle.
+- Sonra CaptureViewport yap ve kareyi bana göster.
+```
+
+### Seviye 2 — materyal ve ışık
+```
+Basit, çimen yeşili bir materyal oluştur ve zemine ata.
+Temel bir dış mekân görünümü kur (gökyüzü + ufkun ~15° üstünde directional güneş).
+Pozlama kilitli görünüyorsa (kahverengi/patlamış), auto-exposure'ın kilidini aç (HISTOGRAM, min<max).
+Viewport'u yakala ve devam etmeden önce görünümün doğru olup olmadığını bana sor.
+```
+
+### Seviye 3 — VibeUE / Python (yerleşik araçların bittiği yer)
+```
+execute_python_code (VibeUE) kullanarak:
+1) unreal.SystemLibrary.get_engine_version() değerini yazdır
+2) level'daki bütün StaticMeshActor'ları dünya konumlarıyla listele
+Script'e şununla başla: import warnings; warnings.simplefilter("ignore")
+ve her adımdan sonra print() kullan (hata olursa çıktı yutulur).
+```
+
+### Seviye 4 — GLB import (VibeUE'nin öne çıkan özelliği)
+```
+<ASSET_DIR> içinde .glb dosyalarım var. VibeUE kullanarak onları /Game/Imported içine import et.
+Unutma: yerleşik MCP GLB import edemez — VibeUE Python Interchange kullan ve importu
+bir post-tick callback'e ERTELE (ağır task-graph işlemi senkron çalışırsa çöker).
+Import'tan sonra her birinden birini orijinin yakınına yerleştir ve CaptureViewport yap.
+```
+
+### Seviye 5 — PCG prosedürel (asıl güç)
+```
+Önce PCG skill'ini yükle (AgentSkillToolset: ListSkills sonra PCG tarifi için GetSkills). Sonra:
+- Bir landscape oluştur ve çimen materyalini ata.
+- Spline ile yönetilen bir yol ekle; spline'ı pointer ile değil TAG İLE oku (Get Spline Data).
+- Yol boyunca ev blokajlarını, spline graph'ına birleştirilmiş bir subgraph olarak dağıt;
+  yolun üstüne hiçbir şey çıkmasın diye bir boşluk (clearance) filtresi kullan.
+Bir sonrakine geçmeden önce her katmanı programatik olarak doğrula (sayılar, Z≈0), sonra göz kontrolü için bana sor.
+```
+
+### Çalışma deseni (karmaşık işler)
+```
+Bu sırayla çalış ve çalışan her adımdan sonra commit at (git):
+1) planla, 2) katmanı kur, 3) programatik olarak doğrula, 4) yakala + bana sor, 5) sonraki katman.
+Önce yerleşik araçlar; VibeUE'ye sadece Python/GLB/derin graph için geç.
+Araç çağrılarını asla üst üste gönderme.
+```
 
 ---
 
-## 6. Quick diagnostics
+## 5. "Bitti, doğrulandı demek"
 
-| Problem | Check / do |
+- **Programatik kontroller ajanın işidir:** aktör sayıları, transform'u geri okuma, node parametre
+  override'ları, instance konumları. Bunları yapsın ve bunlara güven.
+- **Görsel kararlar insanındır:** renk, z-fighting, kompozisyon, "yol spline'ı takip ediyor mu."
+  Bir ekran görüntüsü al ve sor.
+
+---
+
+## 6. Hızlı teşhis
+
+| Sorun | Kontrol et / yap |
 |---|---|
-| `list_toolsets` looks short | Normal — tool-search mode; tools live behind `call_tool` |
-| Only PCG toolset, no actor/scene | `AllToolsets` disabled in `.uproject` → enable, restart |
-| "params is empty" | Use `arguments`, not `parameters` |
-| New tool not visible | `ModelContextProtocol.RefreshTools`; restart if a new UFUNCTION was added |
-| Connection dropped | Editor open? Port 8000 listening? `claude` launched from project root? |
-| No `execute_python_code` | VibeUE not built/enabled — bare native server |
-| Editor crash | Close the crash reporter + frozen editor, relaunch (~1–2 min), reconnect |
-| Viewport camera drifts, menus scroll, but typing is fine | A connected/emulated **game controller** with stick drift — unplug it / exit Steam, then restart the editor |
+| `list_toolsets` kısa görünüyor | Normal — tool-search modu; araçlar `call_tool` arkasında |
+| Sadece PCG araç seti, actor/scene yok | `.uproject` içinde `AllToolsets` kapalı → aç, yeniden başlat |
+| "params is empty" | `parameters` değil `arguments` kullan |
+| Yeni araç görünmüyor | `ModelContextProtocol.RefreshTools`; yeni bir UFUNCTION eklendiyse yeniden başlat |
+| Bağlantı koptu | Editör açık mı? 8000 portu dinliyor mu? `claude` proje kökünden mi başlatıldı? |
+| `execute_python_code` yok | VibeUE derlenmemiş/etkin değil — çıplak yerleşik sunucu |
+| Editör çöktü | Crash reporter'ı ve donmuş editörü kapat, yeniden başlat (~1–2 dk), yeniden bağlan |
+| Viewport kamerası kayıyor, menüler kayıyor ama yazmak sorunsuz | Analog çubuğu kayan bağlı/emüle edilmiş bir **oyun kumandası** — çıkar / Steam'den çık, sonra editörü yeniden başlat |
 
 ---
 
-*See [`SETUP.md`](SETUP.md) for installation and the full pitfall→prevention catalog.*
+*Kurulum ve tuzak→önlem kataloğunun tamamı için [`SETUP.md`](SETUP.md) dosyasına bak.*
